@@ -2,6 +2,12 @@
 
 A comprehensive platform for helping Chinese students apply to multiple universities in the Philippines through a single application. Built with Next.js, TypeScript, Prisma, and PostgreSQL.
 
+## 🚀 Quick Deploy
+
+**Ready to deploy?** See [DEPLOYMENT.md](./DEPLOYMENT.md) for step-by-step Vercel deployment instructions (5 minutes).
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/CatherineLizMorgan/concept)
+
 ## Features
 
 ### For Students
