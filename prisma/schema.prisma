@@ -1,0 +1,331 @@
+// This is your Prisma schema file
+// Learn more about it at: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User authentication and roles
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  role          UserRole  @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  student       Student?
+  admin         Admin?
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+  SUPER_ADMIN
+}
+
+// Student profile
+model Student {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Basic Info
+  firstName             String
+  lastName              String
+  chineseName           String?
+  email                 String
+  phone                 String
+  wechatId              String?
+  dateOfBirth           DateTime?
+  nationality           String    @default("China")
+
+  // Current Status
+  currentEmployment     String?
+  yearsOfExperience     Int?
+  fieldOfInterest       String?
+
+  // Education Background
+  highestDegree         String?
+  university            String?
+  major                 String?
+  gpa                   String?
+  graduationYear        Int?
+
+  // English Proficiency
+  hasEnglishTest        Boolean   @default(false)
+  englishTestType       String?   // TOEFL, IELTS, etc.
+  englishTestScore      String?
+  planningToTakeTest    Boolean   @default(false)
+  testPlannedDate       DateTime?
+  preferNoTestSchools   Boolean   @default(false)
+  studiedInEnglish      Boolean   @default(false)
+  workedInEnglish       Boolean   @default(false)
+
+  // Documents
+  cvUrl                 String?
+  transcriptUrl         String?
+  englishProofUrl       String?
+
+  // Preferences
+  budgetMin             Int?      // in PHP
+  budgetMax             Int?
+  locationPreference    String[]  // Manila, Cebu, Davao, etc.
+  preferredStartDate    DateTime?
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  applications          Application[]
+  payments              Payment[]
+}
+
+// Admin users
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// University
+model University {
+  id                    String    @id @default(cuid())
+  name                  String
+  location              String
+  city                  String
+  description           String?
+
+  // Requirements
+  requiresEnglishTest   Boolean   @default(true)
+  acceptsAlternativeProof Boolean @default(false)
+  hasFoundationProgram  Boolean   @default(false)
+
+  // Details
+  website               String?
+  contactEmail          String?
+  contactPhone          String?
+
+  // Media
+  logoUrl               String?
+  images                String[]
+  videoUrl              String?
+
+  // Internal tracking
+  averageResponseDays   Int?      // Average days to respond
+  acceptanceRate        Float?    // Our success rate with this university
+  isActive              Boolean   @default(true)
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  programs              Program[]
+  applications          Application[]
+}
+
+// Programs offered by universities
+model Program {
+  id                    String    @id @default(cuid())
+  universityId          String
+  university            University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  name                  String
+  degree                String    // Masters, PhD, etc.
+  field                 String    // Business, Engineering, Medicine, etc.
+  duration              String    // "2 years", "18 months", etc.
+
+  // Requirements
+  minimumGPA            Float?
+  requiredDegree        String?   // Bachelor's in related field, etc.
+  workExperienceRequired Int?     // Years required
+
+  // Costs (base costs before markup)
+  baseTuitionPerSemester Int?     // in PHP
+  applicationFee         Int?     // in PHP
+
+  // Admission details
+  hasRollingAdmission   Boolean   @default(false)
+  applicationDeadline   DateTime?
+
+  isActive              Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  applications          Application[]
+}
+
+// Package tiers
+enum PackageTier {
+  BASIC           // $150-200, 3 universities
+  STANDARD        // $300-400, 5 universities
+  PREMIUM         // $500-700, 8 universities
+  VIP_GUARANTEE   // $1000-1500, unlimited until accepted
+}
+
+// Application
+model Application {
+  id                    String              @id @default(cuid())
+  applicationNumber     String              @unique // APP-2024-XXXXX
+
+  studentId             String
+  student               Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Package selection
+  packageTier           PackageTier
+  packagePrice          Int                 // in USD
+  maxUniversities       Int                 // Based on package
+
+  // Preferences
+  preferredPrograms     String[]            // Fields of study
+
+  // Status
+  status                ApplicationStatus   @default(DRAFT)
+  submittedAt           DateTime?
+
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  // Relations
+  universityApplications UniversityApplication[]
+  payments              Payment[]
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+// Individual university application within main application
+model UniversityApplication {
+  id                    String                        @id @default(cuid())
+
+  applicationId         String
+  application           Application                   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  universityId          String
+  university            University                    @relation(fields: [universityId], references: [id])
+
+  programId             String
+  program               Program                       @relation(fields: [programId], references: [id])
+
+  // Status
+  status                UniversityApplicationStatus   @default(PENDING)
+  submittedToUniversityAt DateTime?
+  responseReceivedAt    DateTime?
+
+  // Matching score
+  matchScore            Float?                        // 0-100 compatibility score
+
+  // University response
+  decision              Decision?
+  decisionNotes         String?
+
+  // Costs (revealed after acceptance)
+  finalTuitionFee       Int?                          // Base tuition
+  visaProcessingFee     Int?                          // Our visa service fee
+  ourServiceMarkup      Int?                          // Our markup
+  totalCost             Int?                          // Total cost to student
+
+  depositRequired       Int?                          // Deposit to secure spot
+  depositPaid           Boolean                       @default(false)
+  depositPaidAt         DateTime?
+
+  createdAt             DateTime                      @default(now())
+  updatedAt             DateTime                      @updatedAt
+}
+
+enum UniversityApplicationStatus {
+  PENDING             // Not yet submitted to university
+  SUBMITTED           // Submitted to university
+  UNDER_REVIEW        // University is reviewing
+  ACCEPTED            // Accepted by university
+  REJECTED            // Rejected by university
+  WAITLISTED          // Waitlisted
+  WITHDRAWN           // Student withdrew
+}
+
+enum Decision {
+  ACCEPTED
+  REJECTED
+  WAITLISTED
+  CONDITIONAL_ACCEPTANCE
+}
+
+// Payment tracking
+model Payment {
+  id                    String        @id @default(cuid())
+
+  studentId             String
+  student               Student       @relation(fields: [studentId], references: [id])
+
+  applicationId         String?
+  application           Application?  @relation(fields: [applicationId], references: [id])
+
+  // Payment details
+  amount                Int           // in USD
+  currency              String        @default("USD")
+  paymentType           PaymentType
+  paymentMethod         String?       // Alipay, WeChat Pay, Bank Transfer, etc.
+
+  status                PaymentStatus @default(PENDING)
+
+  // Transaction info
+  transactionId         String?       @unique
+  paidAt                DateTime?
+
+  // Notes
+  description           String?
+
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+}
+
+enum PaymentType {
+  PACKAGE_FEE         // Initial package fee
+  DEPOSIT             // University deposit
+  TUITION_BALANCE     // Remaining tuition
+  VISA_FEE            // Visa processing
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// Notification system
+model Notification {
+  id          String            @id @default(cuid())
+  recipientId String
+  type        NotificationType
+  title       String
+  message     String
+  read        Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+}
+
+enum NotificationType {
+  APPLICATION_UPDATE
+  ACCEPTANCE
+  REJECTION
+  PAYMENT_REQUIRED
+  DOCUMENT_REQUEST
+  GENERAL
+}
